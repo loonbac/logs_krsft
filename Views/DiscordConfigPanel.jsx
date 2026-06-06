@@ -3,11 +3,32 @@ import {
     CheckCircleIcon,
     ExclamationTriangleIcon,
     PaperAirplaneIcon,
-    ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 
 const CONFIG_ENDPOINT = '/api/settings/integrations/discord-webhook';
 const TEST_ENDPOINT = '/api/settings/integrations/discord-webhook/test';
+
+function LogsShieldIcon({ className = 'size-5' }) {
+    return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+                fill="#ECFDF5"
+                stroke="#10B981"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.6"
+                d="M12 3.25 19 6v5.25c0 4.45-2.8 7.75-7 9.5-4.2-1.75-7-5.05-7-9.5V6l7-2.75z"
+            />
+            <path
+                stroke="#059669"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.8"
+                d="m8.75 12 2.1 2.1 4.65-5.2"
+            />
+        </svg>
+    );
+}
 
 export default function DiscordConfigPanel() {
     const csrfToken = useMemo(
@@ -71,7 +92,8 @@ export default function DiscordConfigPanel() {
         setNotice(null);
 
         try {
-            const body = { enabled };
+            const hasNewWebhook = webhookUrl.trim() !== '';
+            const body = { enabled: hasNewWebhook ? true : enabled };
             if (webhookUrl.trim() !== '') {
                 body.webhook_url = webhookUrl.trim();
             }
@@ -81,6 +103,7 @@ export default function DiscordConfigPanel() {
                 body: JSON.stringify(body),
             });
 
+            setEnabled(Boolean(payload?.data?.enabled));
             setConfigured(Boolean(payload?.data?.configured));
             setMaskedWebhook(payload?.data?.masked_webhook ?? null);
             setWebhookUrl('');
@@ -164,77 +187,87 @@ export default function DiscordConfigPanel() {
 
             <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
                 <div className="mb-4 flex items-center gap-3">
-                    <div className="rounded-lg bg-primary/10 p-2 text-primary">
-                        <ShieldCheckIcon className="size-5" />
+                    <div className="rounded-lg bg-emerald-50 p-2">
+                        <LogsShieldIcon className="size-5" />
                     </div>
                     <div>
-                        <h3 className="text-base font-semibold text-gray-900">Discord Webhook</h3>
-                        <p className="text-sm text-gray-500">Gestiona alertas de login y errores críticos desde Settings.</p>
+                        <h3 className="text-base font-semibold text-gray-900">Webhook para logs del ERP</h3>
+                        <p className="text-sm text-gray-500">Gestiona alertas de inicio de sesión y errores críticos del ERP.</p>
                     </div>
                 </div>
 
                 <form onSubmit={handleSave} className="space-y-4">
-                    <label className="flex items-center justify-between rounded-lg border border-gray-200 px-4 py-3">
+                    <div className={`flex items-center justify-between rounded-lg border px-4 py-3 ${configured ? 'border-emerald-200 bg-emerald-50/50' : 'border-gray-200'}`}>
                         <div>
-                            <p className="text-sm font-medium text-gray-900">Activar notificaciones Discord</p>
-                            <p className="text-xs text-gray-500">Si está activo, los eventos críticos se envían al webhook configurado.</p>
+                            <p className="text-sm font-medium text-gray-900">Alertas de logs</p>
+                            <p className="text-xs text-gray-500">
+                                {configured
+                                    ? 'Activas para inicios de sesión y eventos críticos del ERP.'
+                                    : 'Ingresa un webhook para activar las alertas automáticamente.'}
+                            </p>
                         </div>
-                        <input
-                            type="checkbox"
-                            className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                            checked={enabled}
-                            onChange={(event) => setEnabled(event.target.checked)}
-                        />
-                    </label>
-
-                    <div className="space-y-1">
-                        <label className="text-sm font-medium text-gray-700" htmlFor="discord-webhook-url">
-                            URL del Webhook
-                        </label>
-                        <input
-                            id="discord-webhook-url"
-                            type="url"
-                            value={webhookUrl}
-                            onChange={(event) => setWebhookUrl(event.target.value)}
-                            placeholder="https://discord.com/api/webhooks/..."
-                            className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm transition-colors focus:border-primary focus:ring-primary"
-                        />
-                        <p className="text-xs text-gray-500">
-                            Si no escribes una URL nueva, se mantiene la actual guardada.
-                        </p>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${configured ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                            {configured ? 'Activo' : 'Pendiente'}
+                        </span>
                     </div>
 
-                    <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+                    {!configured && (
+                        <div className="space-y-1">
+                            <label className="text-sm font-medium text-gray-700" htmlFor="discord-webhook-url">
+                                URL del Webhook
+                            </label>
+                            <input
+                                id="discord-webhook-url"
+                                type="url"
+                                value={webhookUrl}
+                                onChange={(event) => setWebhookUrl(event.target.value)}
+                                placeholder="https://discord.com/api/webhooks/..."
+                                className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm transition-colors focus:border-emerald-500 focus:ring-emerald-500"
+                            />
+                            <p className="text-xs text-gray-500">
+                                Al guardar el webhook se activarán las alertas de logs automáticamente.
+                            </p>
+                        </div>
+                    )}
+
+                    <div className={`rounded-lg border px-4 py-3 text-sm ${configured ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-gray-200 bg-gray-50 text-gray-700'}`}>
                         <p>
                             Estado: <span className="font-semibold">{configured ? 'Configurado' : 'Sin configurar'}</span>
                         </p>
-                        {maskedWebhook && <p className="mt-1 break-all text-xs text-gray-500">Webhook actual: {maskedWebhook}</p>}
+                        {maskedWebhook && <p className="mt-1 break-all text-xs text-emerald-700">Webhook actual: {maskedWebhook}</p>}
+                        {configured && (
+                            <p className="mt-1 text-xs text-emerald-700">
+                                Para colocar otro webhook, elimina el guardado primero.
+                            </p>
+                        )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <button
-                            type="submit"
-                            disabled={saving}
-                            className="inline-flex items-center gap-2 rounded bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            {saving ? 'Guardando...' : 'Guardar configuración'}
-                        </button>
+                        {!configured && (
+                            <button
+                                type="submit"
+                                disabled={saving || webhookUrl.trim() === ''}
+                                className="inline-flex items-center gap-2 rounded bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {saving ? 'Guardando...' : 'Guardar webhook'}
+                            </button>
+                        )}
 
                         <button
                             type="button"
                             onClick={handleTest}
-                            disabled={testing || !configured || !enabled}
+                            disabled={testing || !configured}
                             className="inline-flex items-center gap-2 rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <PaperAirplaneIcon className="size-4" />
-                            {testing ? 'Enviando prueba...' : 'Probar webhook'}
+                            {testing ? 'Enviando prueba...' : 'Probar webhook de logs'}
                         </button>
 
                         <button
                             type="button"
                             onClick={handleClearWebhook}
                             disabled={saving || !configured}
-                            className="inline-flex items-center rounded px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex items-center rounded bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Eliminar webhook guardado
                         </button>
